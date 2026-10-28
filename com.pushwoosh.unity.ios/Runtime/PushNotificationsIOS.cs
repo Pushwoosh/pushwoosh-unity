@@ -95,6 +95,10 @@ public class PushNotificationsIOS : Pushwoosh
 
 	protected override void Initialize ()
 	{
+		if (string.IsNullOrEmpty(Pushwoosh.ApplicationCode)) {
+			Debug.LogError("[Pushwoosh] Application Code is not set, the iOS SDK is not initialized. Set it in Window > Pushwoosh SDK Setup or with Pushwoosh.ApplicationCode before the first Pushwoosh.Instance call");
+			return;
+		}
 		pw_initializePushManager(Pushwoosh.ApplicationCode, null);
 		pw_setListenerName(this.gameObject.name);
 	}

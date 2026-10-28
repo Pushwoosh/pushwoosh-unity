@@ -23,6 +23,7 @@
   - [.unitypackage](#unitypackage)
 - [Quick Start](#quick-start)
 - [Packages](#packages)
+- [iOS: Swift Package Manager or CocoaPods](#ios-swift-package-manager-or-cocoapods)
 - [Requirements](#requirements)
 - [Support](#support)
 - [License](#license)
@@ -67,7 +68,7 @@ https://github.com/Pushwoosh/pushwoosh-unity.git?path=com.pushwoosh.unity.window
 To pin a specific version, append `#X.Y.Z`:
 
 ```
-https://github.com/Pushwoosh/pushwoosh-unity.git?path=com.pushwoosh.unity.core#6.2.13
+https://github.com/Pushwoosh/pushwoosh-unity.git?path=com.pushwoosh.unity.core#6.3.0
 ```
 
 ### UPM via npm
@@ -77,9 +78,9 @@ Add to your `Packages/manifest.json`:
 ```json
 {
   "dependencies": {
-    "com.pushwoosh.unity.core": "6.2.13",
-    "com.pushwoosh.unity.android": "6.2.13",
-    "com.pushwoosh.unity.ios": "6.2.13"
+    "com.pushwoosh.unity.core": "6.3.0",
+    "com.pushwoosh.unity.android": "6.3.0",
+    "com.pushwoosh.unity.ios": "6.3.0"
   },
   "scopedRegistries": [
     {
@@ -128,11 +129,26 @@ public class PushwooshExample : MonoBehaviour
 | `com.pushwoosh.unity.ios` | iOS platform support *(optional)* |
 | `com.pushwoosh.unity.windows` | Windows UWP/WSA support *(optional)* |
 
+## iOS: Swift Package Manager or CocoaPods
+
+By default the iOS export gets the native SDK from the Swift package [Pushwoosh-XCFramework](https://github.com/Pushwoosh/Pushwoosh-XCFramework) with Swift Package Manager: no CocoaPods and no EDM4U are needed. This requires Unity 2021.3.15 or later, **Target minimum iOS Version** 15.0 or later, and access to github.com when Xcode builds the project.
+
+Open **Window > Pushwoosh SDK Setup** to choose where the iOS SDK comes from (Swift Package Manager or CocoaPods) and to add optional modules with Swift Package Manager: `PushwooshLiveActivities`, `PushwooshInboxKit`, `PushwooshInApp`, `PushwooshVoIP`, `PushwooshForegroundPush`, `PushwooshKeychain`, `PushwooshGRPC` and `PushwooshGeozones`. Select Geozones in this window instead of adding its pod. The modules are linked to the app target; add a module to your own app extension in Xcode.
+
+The export stays on CocoaPods, and the console says why, when:
+
+- CocoaPods is selected in **Window > Pushwoosh SDK Setup**
+- the project already has a `PushwooshXCFramework` pod, in a `*Dependencies.xml` file read by EDM4U or in the Podfile
+- the Unity version has no Swift package API (before 2021.3.15)
+- **Target minimum iOS Version** is below 15.0
+
+With Swift Package Manager the export still has `Unity-iPhone.xcworkspace`, so Fastlane and CI scripts build it as before; without other pods `Unity-iPhone.xcodeproj` builds as well. Exporting with Swift Package Manager into the folder of a CocoaPods export removes the Pushwoosh pod from its Podfile, but the Xcode project keeps its CocoaPods setup: build `Unity-iPhone.xcworkspace` there, or export into a new folder to get a project without CocoaPods.
+
 ## Requirements
 
 - **Unity** 2021.3+
 - **Android**: [External Dependency Manager (EDM4U)](https://github.com/googlesamples/unity-jar-resolver) for native dependency resolution
-- **iOS**: CocoaPods (auto-configured by the SDK)
+- **iOS**: Swift Package Manager by default (Unity 2021.3.15+, iOS 15.0+), or CocoaPods (see [iOS: Swift Package Manager or CocoaPods](#ios-swift-package-manager-or-cocoapods))
 - **Windows**: No additional dependencies
 
 ## Support

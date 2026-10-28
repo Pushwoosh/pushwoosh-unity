@@ -13,7 +13,7 @@ public class Pushwoosh : MonoBehaviour
 				return _applicationCode;
 
 			var settings = PushwooshSettings.Instance;
-			if (settings != null)
+			if (settings != null && !string.IsNullOrEmpty(settings.ApplicationCode))
 				return settings.ApplicationCode;
 
 			return null;

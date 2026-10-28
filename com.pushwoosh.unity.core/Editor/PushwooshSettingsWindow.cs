@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using UnityEditor;
@@ -12,7 +13,7 @@ namespace PushwooshSDK.Editor
         public static void ShowWindow()
         {
             var window = GetWindow<PushwooshSettingsWindow>(false, _title);
-            window.minSize = new Vector2(420, 220);
+            window.minSize = new Vector2(420, 460);
             window.Show();
         }
 
@@ -20,19 +21,43 @@ namespace PushwooshSDK.Editor
         private static readonly string _resourcesDir = Path.Combine("Assets", "Pushwoosh", "Resources");
         private static readonly string _assetPath = Path.Combine(_resourcesDir, "PushwooshSettings.asset");
         private static readonly Regex _codePattern = new Regex(@"^[A-Z0-9]{5}-[A-Z0-9]{5}$");
+        private static readonly string[] _iosChannels = { "Swift Package Manager", "CocoaPods" };
+
+        // Optional Swift package products, the iOS build postprocessor has the same names in its product table
+        private static readonly string[] _iosModuleNames = {
+            "PushwooshLiveActivities", "PushwooshInboxKit", "PushwooshInApp", "PushwooshVoIP",
+            "PushwooshForegroundPush", "PushwooshKeychain", "PushwooshGRPC", "PushwooshGeozones"
+        };
 
         private string _code = "";
         private string _error = "";
         private bool _editing = false;
+        private bool _iosUseCocoaPods = false;
+        private List<string> _iosModules = new List<string>();
 
         private void OnEnable()
         {
             var settings = LoadSettings();
             _code = settings != null ? settings.ApplicationCode ?? "" : "";
             _editing = string.IsNullOrEmpty(_code);
+
+            if (settings != null)
+            {
+                var so = new SerializedObject(settings);
+                _iosUseCocoaPods = so.FindProperty("_iosUseCocoaPods").boolValue;
+                var modules = so.FindProperty("_iosModules");
+                for (int i = 0; i < modules.arraySize; i++)
+                    _iosModules.Add(modules.GetArrayElementAtIndex(i).stringValue);
+            }
         }
 
         private void OnGUI()
+        {
+            DrawApplicationCode();
+            DrawIOS();
+        }
+
+        private void DrawApplicationCode()
         {
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Pushwoosh Application Code", EditorStyles.boldLabel);
@@ -69,6 +94,49 @@ namespace PushwooshSDK.Editor
                 MessageType.Info);
         }
 
+        private void DrawIOS()
+        {
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("iOS", EditorStyles.boldLabel);
+            EditorGUILayout.Space();
+
+            EditorGUI.BeginChangeCheck();
+            bool useCocoaPods = EditorGUILayout.Popup("iOS SDK from", _iosUseCocoaPods ? 1 : 0, _iosChannels) == 1;
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Modules (Swift Package Manager only)");
+            var modules = new List<string>();
+            using (new EditorGUI.DisabledScope(useCocoaPods))
+            {
+                foreach (var module in _iosModuleNames)
+                {
+                    if (EditorGUILayout.ToggleLeft(module, _iosModules.Contains(module)))
+                        modules.Add(module);
+                }
+            }
+
+            if (EditorGUI.EndChangeCheck())
+            {
+                _iosUseCocoaPods = useCocoaPods;
+                _iosModules = modules;
+                SaveIOS();
+            }
+        }
+
+        private void SaveIOS()
+        {
+            var settings = LoadOrCreateSettings();
+            var so = new SerializedObject(settings);
+            so.FindProperty("_iosUseCocoaPods").boolValue = _iosUseCocoaPods;
+            var modules = so.FindProperty("_iosModules");
+            modules.arraySize = _iosModules.Count;
+            for (int i = 0; i < _iosModules.Count; i++)
+                modules.GetArrayElementAtIndex(i).stringValue = _iosModules[i];
+            so.ApplyModifiedProperties();
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssets();
+        }
+
         private void Save()
         {
             if (!_codePattern.IsMatch(_code))
@@ -77,16 +145,7 @@ namespace PushwooshSDK.Editor
                 return;
             }
 
-            if (!Directory.Exists(_resourcesDir))
-                Directory.CreateDirectory(_resourcesDir);
-
-            var settings = LoadSettings();
-            if (settings == null)
-            {
-                settings = CreateInstance<PushwooshSettings>();
-                AssetDatabase.CreateAsset(settings, _assetPath);
-            }
-
+            var settings = LoadOrCreateSettings();
             var so = new SerializedObject(settings);
             so.FindProperty("_applicationCode").stringValue = _code;
             so.ApplyModifiedProperties();
@@ -100,6 +159,20 @@ namespace PushwooshSDK.Editor
         private static PushwooshSettings LoadSettings()
         {
             return AssetDatabase.LoadAssetAtPath<PushwooshSettings>(_assetPath);
+        }
+
+        private static PushwooshSettings LoadOrCreateSettings()
+        {
+            if (!Directory.Exists(_resourcesDir))
+                Directory.CreateDirectory(_resourcesDir);
+
+            var settings = LoadSettings();
+            if (settings == null)
+            {
+                settings = CreateInstance<PushwooshSettings>();
+                AssetDatabase.CreateAsset(settings, _assetPath);
+            }
+            return settings;
         }
     }
 }
